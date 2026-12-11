@@ -1,6 +1,6 @@
 # Rename-ADComputerClient.ps1
 
-PowerShell script for renaming a Windows computer and refreshing its SCCM (Configuration Manager) client policies before performing an automatic restart. The script uses a configurable environment block for timing and executable paths, making it adaptable to enterprise deployments.
+PowerShell script for renaming a Windows computer and refreshing its SCCM (Configuration Manager) client policies with an explicitly optional restart. The script uses a configurable environment block for timing and executable paths, making it adaptable to enterprise deployments.
 
 ## Features
 
@@ -31,7 +31,7 @@ $config = @{
 .\Rename-ADComputerClient.ps1 -NewComputerName "NewPC-123"
 ```
 
-The script renames the computer, restarts the SCCM client, triggers relevant policy updates, and performs a system reboot.
+The script renames the computer, restarts the SCCM client, triggers relevant policy updates, without rebooting. Pass the explicit -Restart switch to request a system reboot after all prerequisite operations succeed. If a prerequisite fails, no reboot is requested; changes already made may still require follow-up.
 
 ## Requirements
 

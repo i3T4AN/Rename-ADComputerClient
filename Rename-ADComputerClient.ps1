@@ -1,3 +1,13 @@
+param(
+    [Parameter(Mandatory)]
+    [ValidateNotNullOrEmpty()]
+    [ValidateLength(1,15)]
+    [ValidatePattern('^[A-Za-z0-9-]+$')]
+    [string]$NewComputerName,
+
+    [switch]$Restart
+)
+
 # CONFIG BLOCK
 $config = @{
     TriggerPolicyGUIDs = @(
@@ -11,46 +21,38 @@ $config = @{
     RestartDelaySeconds = 10
 }
 
-param(
-    [Parameter(Mandatory)]
-    [ValidateNotNullOrEmpty()]
-    [ValidateLength(1,15)]
-    [ValidatePattern('^[A-Za-z0-9-]+$')]
-    [string]$NewComputerName
-)
-
 function Rename-ComputerClient {
-    try {
-        Write-Host "Renaming computer to '$NewComputerName'..."
-        Rename-Computer -NewName $NewComputerName -Force -ErrorAction Stop
-    } catch {
-        Write-Error "Failed to rename computer: $_"
-        return
+    param([string]$Name, [switch]$Restart)
+
+    Write-Host "Renaming computer to '$Name'..."
+    Rename-Computer -NewName $Name -Force -ErrorAction Stop
+
+    # A failed SCCM refresh must not lead to a system reboot.
+    $process = Start-Process -FilePath $config.CCMExecPath -ArgumentList '/restart' -Wait -PassThru -ErrorAction Stop
+    if ($process.ExitCode -ne 0) {
+        throw "SCCM client refresh failed (exit code $($process.ExitCode))."
     }
 
-    # restart SCCM client
-    try {
-        & $using:config.CCMExecPath /restart
-    } catch {
-        Write-Error "Failed to restart SCCM client: $_"
-    }
-
-    # Trigger policies
     foreach ($guid in $config.TriggerPolicyGUIDs) {
-        try {
-            Invoke-WmiMethod -Namespace 'root\ccm' -Class 'SMS_Client' -Name 'TriggerSchedule' -ArgumentList $guid -ErrorAction Stop
-        } catch {
-            Write-Error "Failed to trigger schedule $guid: $_"
+        $result = Invoke-WmiMethod -Namespace 'root\ccm' -Class 'SMS_Client' -Name 'TriggerSchedule' -ArgumentList $guid -ErrorAction Stop
+        if ($null -eq $result -or $result.ReturnValue -ne 0) {
+            throw "Failed to trigger schedule $guid."
         }
     }
 
-    Start-Sleep -Seconds $config.RestartDelaySeconds
-
-  
-# Call the function with the provided new computer name
-Rename-ComputerClient
-  Restart-Computer -Force
+    if ($Restart) {
+        Start-Sleep -Seconds $config.RestartDelaySeconds
+        Restart-Computer -ErrorAction Stop
+    }
+    else {
+        Write-Host 'Rename and policy refresh completed. Restart the computer when convenient.'
+    }
 }
 
-# Call the function with the provided new computer name
-Rename-ComputerClient
+try {
+    Rename-ComputerClient -Name $NewComputerName -Restart:$Restart
+}
+catch {
+    Write-Error "Computer rename or refresh failed: $_. Review the current computer name before retrying."
+    exit 1
+}
