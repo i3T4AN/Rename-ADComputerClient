@@ -1,3 +1,8 @@
+# i3T4AN (Ethan Blair)
+# Project: Rename-ADComputerClient
+# File: Rename-ADComputerClient.ps1
+# First tracked: 2025-10-21
+
 param(
     [Parameter(Mandatory)]
     [ValidateNotNullOrEmpty()]

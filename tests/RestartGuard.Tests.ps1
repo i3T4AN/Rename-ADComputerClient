@@ -1,3 +1,8 @@
+# i3T4AN (Ethan Blair)
+# Project: Rename-ADComputerClient
+# File: tests/RestartGuard.Tests.ps1
+# First tracked: 2026-12-31
+
 # Parse and extract only the function. Every OS-affecting operation is mocked.
 $tokens = $null
 $errors = $null
